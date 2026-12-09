@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diffusion Explorer — Interactive Image Space Tutorial</title>
+  <meta name="description" content="See how diffusion models generate images by exploring image space, Langevin dynamics, and score functions — all running in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- MathJax for equations -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$','$']], displayMath: [['$$','$$']] },
+      svg: { fontCache: 'global' },
+      startup: { typeset: true }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+  <!-- TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+</head>
+<body>
+
+<!-- ===== Sticky Nav ===== -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <span class="nav-title">Diffusion Explorer</span>
+    <ul class="nav-links">
+      <li><a href="#sampling">Sampling</a></li>
+      <li><a href="#score">Score Field</a></li>
+      <li><a href="#langevin">Langevin</a></li>
+      <li><a href="#image-space">Image Space</a></li>
+      <li><a href="#generate">Generate</a></li>
+      <li><a href="#ablation">Ablation</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ===== Hero ===== -->
+<header class="hero">
+  <h1>Diffusion Explorer</h1>
+  <p class="subtitle">
+    An interactive journey through image space — see how diffusion models
+    generate images using the same process as rolling a dice.
+  </p>
+  <p class="author">
+    Built by <a href="https://github.com/D23CSA001" target="_blank">D23CSA001</a> ·
+    Inspired by the two-pillar framework
+  </p>
+</header>
+
+<!-- ===== Section 1: The Big Idea ===== -->
+<section id="big-idea">
+  <div class="container">
+    <h2>The Two Pillars of Diffusion Models</h2>
+    <p>Most tutorials only show you <strong>Pillar 1</strong>: a neural network that learns to denoise. But there's a deeper story.</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>Pillar 1: Deep Learning</h3>
+        <p>A neural network (U-Net) learns to predict the <strong>noise</strong> added to an image — the denoising perspective everyone teaches.</p>
+      </div>
+      <div class="card">
+        <h3>Pillar 2: Langevin Sampling</h3>
+        <p>Image generation is <strong>sampling from a probability distribution</strong> — fundamentally the same process as rolling a dice. This is what we'll explore.</p>
+      </div>
+    </div>
+
+    <div class="insight">
+      <p><strong>Generating an image and rolling a dice are instances of the same underlying process.</strong> Both are sampling from a probability distribution. If you can do one, you can do the other — using the exact same algorithm.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Section 2: Sampling Primer ===== -->
+<section id="sampling">
+  <div class="container">
+    <h2>What Does It Mean to Sample?</h2>
+    <p>A probability distribution is like a button: press it, get a random observation. You can't predict any single outcome, but you can describe how outcomes behave over many trials.</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Sample from Distributions</div>
+      <div class="demo-desc">Click "Sample" to draw from different distributions. Watch how samples cluster according to the probability density function (the curve).</div>
+
+      <div class="controls">
+        <button onclick="Demos.sampling.switchDist('uniform')">Uniform (Dice)</button>
+        <button onclick="Demos.sampling.switchDist('gaussian')">Gaussian</button>
+        <button onclick="Demos.sampling.switchDist('twoPeaks')">Two Peaks</button>
+        <button class="primary" onclick="Demos.sampling.sample(100)">Sample ×100</button>
+        <button onclick="Demos.sampling.reset()">Reset</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="sampling-canvas" width="800" height="300"></canvas>
+      </div>
+      <div class="status-bar" id="sampling-status">Click a distribution, then sample.</div>
+    </div>
+
+    <p>Now here's the key insight: <strong>images are samples too.</strong> A 28×28 MNIST digit is a point in 784-dimensional space. There exists some probability distribution $p_{\text{images}}$ that assigns higher probability to images that look like real handwritten digits.</p>
+  </div>
+</section>
+
+<!-- ===== Section 3: The Score Function ===== -->
+<section id="score">
+  <div class="container">
+    <h2>The Score Function: Gradients of the Distribution</h2>
+    <p>To sample from any distribution, we need its <strong>score function</strong> — the gradient of the log probability density:</p>
+
+    <div class="equation">
+      $\nabla_x \log p(x)$ — points toward higher probability regions
+    </div>
+
+    <p>Think of it as arrows on a landscape: each arrow tells you "move this way to increase the probability." Near the peaks, arrows are small (you're already there). Far from peaks, arrows are large (pointing you toward them).</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Score Function Visualization</div>
+      <div class="demo-desc">The curve is the PDF. Arrows show the score function ∇log p(x) at each point. Hover to see the score value. Notice how arrows point toward the peaks and are larger far from them.</div>
+
+      <div class="controls">
+        <button onclick="Demos.score.switchDist('gaussian')">Gaussian</button>
+        <button onclick="Demos.score.switchDist('twoPeaks')">Two Peaks</button>
+        <button onclick="Demos.score.switchDist('complex')">Complex</button>
+        <button onclick="Demos.score.toggleLog()">Toggle log p(x)</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="score-canvas" width="800" height="350"></canvas>
+      </div>
+      <div class="status-bar" id="score-status">Hover over the plot to see score values.</div>
+    </div>
+
+    <p><strong>Why the logarithm?</strong> Without it, gradients in low-density regions are tiny — it would take forever to reach the peaks. The log amplifies these gradients via the identity: $\nabla \log p(x) = \frac{\nabla p(x)}{p(x)}$. Dividing by $p(x)$ boosts the gradient where density is low.</p>
+  </div>
+</section>
+
+<!-- ===== Section 4: Langevin Sampling ===== -->
+<section id="langevin">
+  <div class="container">
+    <h2>Langevin Sampling: A Universal Sampler</h2>
+    <p>Here's the remarkable fact: if you know the score function and can draw samples from a Gaussian, you can sample from <strong>any</strong> distribution using this simple update rule:</p>
+
+    <div class="equation">
+      $x_{t+1} = x_t + \epsilon \cdot \nabla_x \log p(x_t) + \sqrt{2\epsilon} \cdot z_t, \quad z_t \sim \mathcal{N}(0, I)$
+    </div>
+
+    <p>Two components: <strong>the score term</strong> (gradient step toward higher probability) + <strong>the noise term</strong> (random perturbation for diversity).</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Watch Langevin Sampling Work</div>
+      <div class="demo-desc">A particle starts at a random location and follows Langevin updates. Watch it converge to the target distribution. The blue path is the trajectory; orange dots are samples collected after convergence.</div>
+
+      <div class="controls">
+        <button onclick="Demos.langevin.switchDist('twoPeaks')">Two Peaks</button>
+        <button onclick="Demos.langevin.switchDist('complex')">Complex Multi-Modal</button>
+        <button class="primary" onclick="Demos.langevin.run()">Run Langevin</button>
+        <button onclick="Demos.langevin.collectMany()">Collect 500 Samples</button>
+        <button onclick="Demos.langevin.reset()">Reset</button>
+      </div>
+      <div class="slider-group">
+        <label>Step size (ε): <span id="langevin-eps-val">0.01</span></label>
+        <input type="range" id="langevin-eps" min="0.001" max="0.05" step="0.001" value="0.01" oninput="document.getElementById('langevin-eps-val').textContent=this.value">
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="langevin-canvas" width="800" height="350"></canvas>
+      </div>
+      <div class="status-bar" id="langevin-status">Press "Run Langevin" to watch the sampling process.</div>
+    </div>
+
+    <div class="insight">
+      <p><strong>The noise term is essential.</strong> Without it, Langevin sampling degenerates — you always land on exactly the peak values, not proper samples. The noise ensures diversity and helps escape local optima. Try the ablation below to see this.</p>
+    </div>
+
+    <div class="demo-box">
+      <div class="demo-title">Experiment: What Happens Without Noise?</div>
+      <div class="demo-desc">Compare Langevin sampling with and without the noise term. Without noise, all samples collapse to the peak values — no diversity.</div>
+
+      <div class="controls">
+        <button class="primary" onclick="Demos.noiseAblation1D.run()">Run Comparison</button>
+        <button onclick="Demos.noiseAblation1D.reset()">Reset</button>
+      </div>
+      <div class="comparison">
+        <div>
+          <h4>With Noise (Full Langevin)</h4>
+          <canvas id="ablation1d-with" width="380" height="250"></canvas>
+        </div>
+        <div>
+          <h4>Without Noise (Gradient Only)</h4>
+          <canvas id="ablation1d-without" width="380" height="250"></canvas>
+        </div>
+      </div>
+      <div class="status-bar" id="ablation1d-status">Press "Run Comparison" to see the difference noise makes.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Section 5: Image Space ===== -->
+<section id="image-space">
+  <div class="container">
+    <h2>MNIST Image Space</h2>
+    <p>Each MNIST digit is a point in 784-dimensional space (28×28 pixels). We can project this space down to 2D using t-SNE to see its structure. Real digits cluster together — the probability density is high in these clusters and near-zero everywhere else.</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Explore 2D Image Space</div>
+      <div class="demo-desc">Each dot is a real MNIST digit, colored by class. Hover to see the actual image. The clusters are where $p_{\text{images}}$ has high density. Everything in between is "empty" image space — noise, nonsense.</div>
+
+      <div class="controls">
+        <button class="primary" onclick="Demos.imageSpace.load()">Load Image Space</button>
+        <div class="slider-group">
+          <label>Highlight class: <span id="class-label">All</span></label>
+          <input type="range" id="class-filter" min="-1" max="9" step="1" value="-1" oninput="Demos.imageSpace.filterClass(+this.value)">
+        </div>
+      </div>
+      <canvas id="image-space-canvas" width="800" height="600"></canvas>
+      <div class="status-bar" id="image-space-status">Press "Load Image Space" to visualize MNIST in 2D.</div>
+
+      <!-- Tooltip for hovering -->
+      <div id="image-tooltip" style="display:none; position:absolute; background:var(--bg-card); border:1px solid var(--accent); border-radius:8px; padding:8px; pointer-events:none;">
+        <canvas id="tooltip-canvas" width="56" height="56" style="image-rendering:pixelated; border:none; background:black;"></canvas>
+        <div style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-dim); text-align:center; margin-top:4px;">
+          Label: <span id="tooltip-label">-</span>
+        </div>
+      </div>
+    </div>
+
+    <p>The <strong>score function</strong> for this distribution points from empty regions toward these clusters. A diffusion model <em>learns</em> this score function from data — it doesn't need to know the PDF analytically.</p>
+  </div>
+</section>
+
+<!-- ===== Section 6: Generate ===== -->
+<section id="generate">
+  <div class="container">
+    <h2>Generate: Watch Noise Become an Image</h2>
+    <p>Now we put it all together. Starting from pure Gaussian noise, the diffusion model applies Langevin-like updates to walk through image space toward a cluster of real images.</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Real-Time Image Generation</div>
+      <div class="demo-desc">Watch a diffusion model generate MNIST digits step by step. The left shows the evolving image; the right shows its trajectory through the 2D image space projection.</div>
+
+      <div class="controls">
+        <button class="primary" onclick="Demos.generate.run()" id="btn-generate">Generate</button>
+        <button onclick="Demos.generate.runBatch(16)" id="btn-batch">Generate 4×4 Grid</button>
+        <div class="slider-group">
+          <label>Speed: <span id="gen-speed-label">Normal</span></label>
+          <input type="range" id="gen-speed" min="1" max="3" step="1" value="2" oninput="Demos.generate.setSpeed(+this.value)">
+        </div>
+      </div>
+
+      <div class="viz-panel">
+        <div style="text-align:center;">
+          <h4 style="color:var(--text-dim); margin-bottom:0.5rem;">Generated Image</h4>
+          <canvas id="gen-image" width="168" height="168" style="image-rendering:pixelated; width:168px; height:168px;"></canvas>
+          <div class="step-indicator" id="gen-step" style="justify-content:center; margin-top:0.5rem;">
+            <span>Step: 0 / 1000</span>
+          </div>
+        </div>
+        <div style="flex:2;">
+          <h4 style="color:var(--text-dim); margin-bottom:0.5rem;">Journey Through Image Space</h4>
+          <canvas id="gen-trajectory" width="450" height="350"></canvas>
+        </div>
+      </div>
+
+      <div class="progress-bar"><div class="fill" id="gen-progress"></div></div>
+      <div class="status-bar" id="gen-status">Load the model to begin generating.</div>
+    </div>
+
+    <!-- Decomposition view -->
+    <div class="demo-box">
+      <div class="demo-title">Decomposition: Score Term vs. Noise Term</div>
+      <div class="demo-desc">At each step, the update has two parts: the score (model prediction, the "logical artist") and the noise (random, the "creative artist"). Watch how they collaborate.</div>
+
+      <div class="controls">
+        <button class="primary" onclick="Demos.decompose.run()">Run Decomposition</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem; text-align:center; margin:1rem 0;">
+        <div>
+          <h4 style="color:var(--accent2); margin-bottom:0.5rem;">Score Term (Logical)</h4>
+          <canvas id="decomp-score" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+          <p style="font-size:0.8rem;">Removes noise, finds structure</p>
+        </div>
+        <div>
+          <h4 style="color:var(--accent3); margin-bottom:0.5rem;">Noise Term (Creative)</h4>
+          <canvas id="decomp-noise" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+          <p style="font-size:0.8rem;">Adds detail, ensures diversity</p>
+        </div>
+        <div>
+          <h4 style="color:var(--success); margin-bottom:0.5rem;">Combined Result</h4>
+          <canvas id="decomp-result" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+          <p style="font-size:0.8rem;">The actual generated pixel</p>
+        </div>
+      </div>
+      <div class="step-indicator" id="decomp-step" style="justify-content:center;">
+        <span>Step: 0 / 1000</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Section 7: Noise Ablation ===== -->
+<section id="ablation">
+  <div class="container">
+    <h2>The Noise Ablation Experiment</h2>
+    <p>What happens if we <strong>stop adding noise</strong> partway through the generation process? The video showed this with a red panda — let's do it with MNIST digits.</p>
+
+    <div class="demo-box">
+      <div class="demo-title">Interactive: Stop Noise at Step ___</div>
+      <div class="demo-desc">Use the slider to choose when to stop adding noise. After that step, only the score term (gradient) is used. Watch how the image quality degrades — it gets "stuck" and blurry.</div>
+
+      <div class="controls">
+        <div class="slider-group">
+          <label>Stop noise at step: <span id="ablation-step-val">500</span> / 1000</label>
+          <input type="range" id="ablation-step" min="0" max="1000" step="50" value="500" oninput="document.getElementById('ablation-step-val').textContent=this.value">
+        </div>
+        <button class="primary" onclick="Demos.ablation.run()">Run Ablation</button>
+      </div>
+
+      <div style="display:flex; gap:1rem; flex-wrap:wrap; justify-content:center; margin:1.5rem 0;">
+        <div style="text-align:center;">
+          <h4 style="color:var(--success); margin-bottom:0.5rem;">Full Noise (Normal)</h4>
+          <canvas id="ablation-full" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+        </div>
+        <div style="text-align:center;">
+          <h4 style="color:var(--warning); margin-bottom:0.5rem;">Noise Stopped Early</h4>
+          <canvas id="ablation-partial" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+        </div>
+        <div style="text-align:center;">
+          <h4 style="color:var(--accent3); margin-bottom:0.5rem;">No Noise At All</h4>
+          <canvas id="ablation-none" width="112" height="112" style="image-rendering:pixelated; width:112px; height:112px;"></canvas>
+        </div>
+      </div>
+      <div class="status-bar" id="ablation-status">Choose when to cut noise, then run.</div>
+    </div>
+
+    <div class="insight">
+      <p><strong>Noise is the raw material of images.</strong> The diffusion model is a sculptor that can only <em>remove</em> detail, not add it. Without fresh noise being injected, it runs out of material and produces blurry, generic prototypes — stuck in local optima of the probability landscape.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Section 8: The Bigger Picture ===== -->
+<section id="bigger-picture">
+  <div class="container">
+    <h2>The Bigger Picture</h2>
+
+    <p>What we've seen isn't just about images. The same Langevin sampling principle works for:</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>🧬 Protein Structure</h3>
+        <p>AlphaFold 3 uses diffusion to predict 3D protein structures — sampling from the distribution of physically plausible conformations.</p>
+      </div>
+      <div class="card">
+        <h3>🤖 Robotics</h3>
+        <p>Diffusion policies generate robotic actions by sampling from the distribution of successful control trajectories.</p>
+      </div>
+      <div class="card">
+        <h3>🧪 Drug Design</h3>
+        <p>Molecular diffusion models generate novel drug candidates by learning the distribution of bioactive molecules.</p>
+      </div>
+    </div>
+
+    <div class="equation">
+      To sample from <strong>any</strong> distribution, you only need its gradients + Gaussian noise.
+    </div>
+
+    <p>This is remarkably parallel to <strong>stochastic gradient descent</strong> — the algorithm behind all of deep learning. At training time, we follow noisy gradients of the loss. At test time, diffusion models follow noisy gradients of the probability distribution. Same principle, applied twice.</p>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <p>
+    Diffusion Explorer · Built with TensorFlow.js ·
+    <a href="https://github.com/D23CSA001" target="_blank">GitHub</a>
+  </p>
+  <p style="margin-top:0.5rem; font-size:0.8rem;">
+    Inspired by the two-pillar framework for understanding diffusion models.
+  </p>
+</footer>
+
+<!-- ===== Scripts ===== -->
+<script src="js/distributions.js"></script>
+<script src="js/demos-sampling.js"></script>
+<script src="js/demos-score.js"></script>
+<script src="js/demos-langevin.js"></script>
+<script src="js/demos-image-space.js"></script>
+<script src="js/diffusion-model.js"></script>
+<script src="js/demos-generate.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

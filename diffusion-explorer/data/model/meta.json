@@ -1,0 +1,29 @@
+{
+  "T": 300,
+  "architecture": "SmallUNet",
+  "param_count": 483585,
+  "epochs": 30,
+  "input_shape": [
+    28,
+    28,
+    1
+  ],
+  "layer_names": [
+    "temb1",
+    "temb2",
+    "enc1",
+    "enc1b",
+    "enc2",
+    "enc2b",
+    "bot1",
+    "tproj",
+    "bot2",
+    "dec1",
+    "dec1b",
+    "dec2",
+    "dec2b",
+    "out"
+  ],
+  "format": "plain_json_transposed_for_tf",
+  "notes": "Conv2d: [H,W,in,out], Dense: [in,out], Bias: [out]. Load with DiffusionModel.loadWeights()"
+}
