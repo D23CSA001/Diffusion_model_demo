@@ -84,4 +84,3 @@ diffusion-explorer/
 
 - Inspired by the "two-pillar framework" for understanding diffusion models
 - MNIST dataset by Yann LeCun et al.
-- Built at CSIR-IHBT, Palampur
