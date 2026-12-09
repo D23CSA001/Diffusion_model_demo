@@ -17,7 +17,7 @@ Demos.generate = (() => {
   async function ensureModel() {
     if (!DiffusionModel.ready) {
       status().textContent = 'Loading model...';
-      const loaded = await DiffusionModel.loadWeights('data/model/model.json');
+      const loaded = await DiffusionModel.loadWeights('data/model/weights.json');
       if (loaded) {
         status().textContent = 'Model loaded! Ready to generate.';
       } else {
@@ -266,7 +266,7 @@ Demos.decompose = (() => {
     running = true;
 
     if (!DiffusionModel.ready) {
-      await DiffusionModel.loadWeights('data/model/model.json');
+      await DiffusionModel.loadWeights('data/model/weights.json');
     }
 
     await DiffusionModel.generateDecomposed({
@@ -296,7 +296,7 @@ Demos.ablation = (() => {
     running = true;
 
     if (!DiffusionModel.ready) {
-      await DiffusionModel.loadWeights('data/model/model.json');
+      await DiffusionModel.loadWeights('data/model/weights.json');
     }
 
     const stopAt = parseInt(document.getElementById('ablation-step')?.value || 500);
